@@ -11,15 +11,26 @@
             - Exit()
 """
 
-
+#import random and string modules, to generate 8 character random reference number
+import random
+import string
 
 """ 
     global dictionary to hold data about all seats and floor aisle, 
     where the key is the name of the seat (eg. 12A) and the value is the object of the Seat Class (memory address of that object)
     in case of floor aisle, the key will be the number of the column and the X (e.g. 12X) as well as the name.
 """
-
 Layout_Dict={}
+
+"""
+    global dict to hold data about all customers
+    where the key will be the Random Booking Reference generated and
+    the value will be the object of that customer class
+""" 
+Customer_Database = {}
+
+#global set to store Booking References
+Booking_References = set()
 
 #class to hold data about one Seat
 class Seat:
@@ -28,8 +39,18 @@ class Seat:
     def __init__(self, name, status):
         self.name=name
         self.status=status
+
+#class to hold data about Customers
+class Customer:
     
-    
+    #constructor method for that class with all needed attributes
+    def __init__(self, passport, first_name, last_name, seat_number, booking_ref):
+        self.passport = passport
+        self.first_name = first_name
+        self.last_name = last_name
+        self.seat_number = seat_number
+        self.booking_ref = booking_ref
+        
 #the function to populate the dict with initial layout of Burak757 aircraft
 def populateDict():
     #possible list of letters to be used in seat numbering, X denotes the floor aisle
@@ -55,25 +76,6 @@ def populateDict():
             
             #populate the dict
             Layout_Dict[name]=object_seat
-
-
-#function to show booking status (prints out the whole layout as 80x7 matrix, 80 columns and 7 rows)
-def ShowBookingStatus():
-    #possible list of letters to be used in seat numbering, X denotes the floor aisle
-    letters=["A","B","C","X","D","E","F"]
-    
-    #iterate through letters
-    for letter in letters:
-        #run loop from 1 to 80
-        for column_number in range(1, 81):
-            #name of the seat
-            name=f"{column_number}{letter}"
-            
-            #print the status of the seat with space at the end
-            print(Layout_Dict[name].status, end=" ")
-        
-        #break the line
-        print()
     
 #function to get the status of any chosen seat    
 def CheckAvailability(seat_number):
@@ -94,9 +96,25 @@ def BookSeat(seat_number):
     #if it is free change its status to R
     if status=="F":
         seat_object=Layout_Dict[seat_number]
-        seat_object.status="R"
+        
+        #generate Random Booking Reference to store it as its status
+        reference=generateBookingReference()
+        
+        #get the customer data as input from the user
+        passport = input("Enter passport number: ")
+        first_name = input("Enter first name: ")
+        last_name = input("Enter last name: ")
+        
+        #store booking as seat's status
+        seat_object.status=reference
+        
         #update it on the dict
         Layout_Dict[seat_number]=seat_object
+        
+        #store the customer information on the database
+        customer = Customer(passport, first_name, last_name, seat_number, reference)
+        Customer_Database[reference] = customer
+        
         print("Seat has been successfully booked!")
     else:
         print("Seat cannot be booked, it has either already been booked, or it is on storage and floor area")
@@ -108,8 +126,16 @@ def FreeSeat(seat_number):
     #first check whether it is reserved
     status=CheckAvailability(seat_number)
     
-    #if it is reserved, free the seat change its status to F
-    if status=="R":
+    #if it is anything other than ["F", "X", "S"], free the seat change its status to F
+    if status not in ["F", "X", "S"]:
+        #get the reference stored in its status
+        reference=status
+        
+        #remove the customer data from the database
+        if reference in Customer_Database:
+            del Customer_Database[reference]
+        
+        #change its status to F
         seat_object=Layout_Dict[seat_number]
         seat_object.status="F"
         #update it on the dict
@@ -119,6 +145,35 @@ def FreeSeat(seat_number):
         print("Seat cannot be freed, it is either already free, or it is on storage and floor area")
 
 
+#function to show booking status (prints out the whole layout as 80x7 matrix, 80 columns and 7 rows)
+def ShowBookingStatus():
+    #possible list of letters to be used in seat numbering, X denotes the floor aisle
+    letters=["A","B","C","X","D","E","F"]
+    
+    #iterate through letters
+    for letter in letters:
+        
+        print(f"{letter}  ", end="")  # row label
+        
+        #run loop from 1 to 80
+        for column_number in range(1, 81):
+            #name of the seat
+            name=f"{column_number}{letter}"
+            
+            #print the status of the seat with space at the end
+            print(Layout_Dict[name].status, end=" ")
+        
+        #break the line
+        print()
+
+#additional requirement found, which finds the first available seat from the global dict
+def FindFirstAvailableSeat():
+    for seat in Layout_Dict.values():
+        if seat.status == "F":
+            print(f"First available seat is: {seat.name}")
+            return
+    
+    print("No available seats found.")
 
 #displayMenu function for CLI menu
 def displayMenu():
@@ -154,14 +209,32 @@ def interpretStatus(status):
     elif status=="X":
         return "Floor Aisle"
 
-#additional requirement found, which finds the first available seat from the global dict
-def FindFirstAvailableSeat():
-    for seat in Layout_Dict.values():
-        if seat.status == "F":
-            print(f"First available seat is: {seat.name}")
-            return
+#function to generate Random Booking references when the user books a seat
+def generateBookingReference():
+    """
+    This function generates a unique 8-character alphanumeric booking reference.
     
-    print("No available seats found.")
+    Logic:
+    1. Define a pool of characters (A-Z and 0-9)
+    2. Randomly select 8 characters
+    3. Join them into a string
+    4. Check if already exists in Booking_References set
+    5. If exists → regenerate
+    6. If unique → store and return
+    """
+    
+    #create a list of possible characters that can be used
+    characters = string.ascii_uppercase + string.digits
+    
+    while True:
+        # generate random 8-character string
+        reference = ''.join(random.choice(characters) for _ in range(8))
+        
+        # check uniqueness
+        if reference not in Booking_References:
+            Booking_References.add(reference)
+            return reference
+
 #main program Loop for CLI menu untill it is terminated
 def main():
     while True:
